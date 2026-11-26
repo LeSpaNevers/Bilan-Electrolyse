@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bilan Électrolyse – Le Spa</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bordeaux:#410310;--marron:#654536;--beige:#E9DCCD;--beige-clair:#F6F0E8;--blanc:#fff;--ligne:#D4C3AE}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Calibri,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--marron);background:var(--blanc);font-size:15px;line-height:1.5}
+h1,h2,h3,.titre{font-family:Cambria,Georgia,"Times New Roman",serif;color:var(--bordeaux);margin:0}
+p{text-align:justify;margin:.4em 0}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--bordeaux);color:var(--beige);border:1px solid var(--bordeaux);border-radius:8px;padding:.5em 1em;font-weight:600}
+.btn:hover{filter:brightness(1.25)}
+.btn.sec{background:var(--beige);color:var(--bordeaux);border-color:var(--ligne)}
+.btn.sec:hover{filter:brightness(.96)}
+.btn.danger{background:#fff;color:var(--bordeaux);border-color:var(--bordeaux)}
+.btn.petit{padding:.25em .7em;font-size:.85em}
+input,select,textarea{font:inherit;color:var(--marron);border:1px solid var(--ligne);border-radius:8px;padding:.45em .6em;background:#fff;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--beige);border-color:var(--marron)}
+input[type=radio],input[type=checkbox]{width:auto;accent-color:var(--bordeaux)}
+textarea{resize:vertical;min-height:80px;text-align:justify}
+label.f{display:block;font-size:.85em;font-weight:600;margin-bottom:.2em}
+.hidden{display:none!important}
+
+/* Connexion */
+#login{min-height:100%;display:flex;align-items:center;justify-content:center;background:var(--beige-clair);padding:1rem}
+#login .carte{background:#fff;border:1px solid var(--ligne);border-radius:14px;padding:2rem;width:100%;max-width:380px}
+#login .carte>*+*{margin-top:.9rem}
+.marque{text-align:center}
+.marque .nom{font-family:Cambria,Georgia,serif;font-size:1.9rem;color:var(--bordeaux);line-height:1}
+.marque small{display:block;color:var(--marron);letter-spacing:.12em;text-transform:uppercase;font-size:.65rem;margin-top:.3rem}
+.marque img{max-width:150px;max-height:80px}
+.err{color:var(--bordeaux);font-weight:600;font-size:.9rem}
+
+/* Appli */
+#app{display:grid;grid-template-columns:290px 1fr;height:100vh}
+#side{background:var(--beige-clair);border-right:1px solid var(--ligne);display:flex;flex-direction:column;min-height:0}
+#side .marque{padding:1.2rem 1rem .8rem;cursor:pointer}
+#side .bar{padding:0 1rem .6rem;display:grid;gap:.5rem}
+#liste{flex:1;overflow:auto;padding:0 .5rem}
+#liste button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:.5em .7em;color:var(--marron)}
+#liste button:hover{background:var(--beige)}
+#liste button.actif{background:var(--bordeaux);color:var(--beige)}
+#side .pied{padding:.8rem 1rem;border-top:1px solid var(--ligne);font-size:.8rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+#main{display:flex;flex-direction:column;min-width:0;min-height:0}
+#topmobile{display:none;background:var(--bordeaux);color:var(--beige);padding:.6rem 1rem;align-items:center;gap:.8rem}
+#topmobile button{background:none;border:0;color:var(--beige);font-size:1.5rem}
+#tabs{display:flex;flex-wrap:nowrap;width:100%;background:var(--bordeaux);position:sticky;top:0;z-index:5;overflow-x:auto}
+#tabs button{flex:1 1 0;min-width:max-content;background:none;border:0;color:var(--beige);padding:.9em 1em;font-weight:600;border-bottom:4px solid transparent}
+#tabs button.actif{background:var(--beige);color:var(--bordeaux);border-bottom-color:var(--marron)}
+#zone{flex:1;overflow:auto;padding:1.4rem 1.8rem 3rem}
+.entete{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.entete h1{font-size:1.9rem}
+.actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.statut{font-size:.8rem;opacity:.85}
+
+.bloc{background:var(--beige);border-radius:12px;padding:1rem 1.2rem;margin-bottom:1.2rem}
+.bloc>h2{font-size:1.15rem;margin-bottom:.7rem}
+.bloc h3{font-size:1rem}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.8rem 1rem}
+.grille.deux{grid-template-columns:repeat(2,minmax(0,1fr))}
+.yn{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.35rem 0;border-bottom:1px dotted var(--ligne)}
+.yn label{white-space:nowrap;margin-left:.6rem}
+.yn>span{flex:1}
+.cols-yn{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:0 2rem}
+.alerte{background:var(--bordeaux);color:var(--beige);border-radius:10px;padding:.7rem 1rem;margin-bottom:1rem;font-weight:600}
+table.t{width:100%;border-collapse:collapse;background:#fff}
+table.t th{background:var(--bordeaux);color:var(--beige);padding:.5em;text-align:left;font-size:.85rem}
+table.t td{border:1px solid var(--ligne);padding:.25em}
+table.t td input,table.t td select{border:0;border-radius:0;padding:.35em}
+.scroll{overflow-x:auto}
+.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin:1.2rem 0}
+.carte-info{background:var(--beige);border-radius:12px;padding:1rem 1.2rem}
+.carte-info h3{font-size:.95rem;margin-bottom:.3rem}
+.carte-info a{color:var(--bordeaux);font-weight:600}
+.signature img{max-width:320px;border:1px solid var(--ligne);border-radius:8px;background:#fff;display:block;margin-bottom:.5rem}
+
+/* Fenêtres */
+.voile{position:fixed;inset:0;background:rgba(65,3,16,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:1rem}
+.fenetre{background:#fff;border-radius:14px;padding:1.4rem;width:100%;max-width:560px;max-height:92vh;overflow:auto}
+.fenetre h2{margin-bottom:.8rem}
+.fenetre .grille{margin-bottom:1rem}
+.fenetre .pied{display:flex;justify-content:flex-end;gap:.5rem}
+canvas#sig{width:100%;height:220px;border:1px dashed var(--marron);border-radius:8px;touch-action:none;background:#fff}
+
+#printArea{display:none}
+
+@media(max-width:860px){
+  #app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  #topmobile{display:flex}
+  #side{position:fixed;inset:0 25% 0 0;z-index:40;transform:translateX(-105%);transition:transform .2s;box-shadow:4px 0 20px rgba(0,0,0,.2)}
+  #side.ouvert{transform:none}
+  #zone{padding:1rem}
+  .grille.deux{grid-template-columns:1fr}
+}
+
+/* Impression */
+@page{size:A4;margin:12mm 14mm}
+@media print{
+  body{background:#fff;font-size:10.5pt;height:auto}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block}
+}
+#printArea{color:var(--marron);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pp-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6mm;padding-bottom:3mm;border-bottom:.4mm solid var(--bordeaux)}
+.pp-head .marque{text-align:left}
+.pp-head .marque .nom{font-size:20pt}
+.pp-head h1{font-size:20pt;text-align:right}
+.pp-head h1 small{display:block;font-family:Calibri,sans-serif;font-size:8.5pt;letter-spacing:.12em;text-transform:uppercase;color:var(--marron);font-weight:400}
+.ps{background:var(--beige);border-radius:3mm;padding:3.5mm 4.5mm;margin-bottom:4mm;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ps.libre{break-inside:auto}
+.ps>h2{font-size:12pt;margin-bottom:2.5mm}
+.pg{display:grid;grid-template-columns:1fr 1fr;gap:1.8mm 6mm}
+.pf{display:flex;gap:2mm;border-bottom:.2mm dotted var(--marron);min-height:5.2mm;align-items:flex-end;break-inside:avoid}
+.pf b{font-weight:600;white-space:nowrap}
+.pf span{flex:1;text-align:left}
+.pf.plein{grid-column:1/-1}
+.pq{display:flex;justify-content:space-between;gap:3mm;border-bottom:.2mm dotted var(--marron);padding:.8mm 0;break-inside:avoid}
+.pyn{white-space:nowrap}
+.pyn i{display:inline-block;width:3.2mm;height:3.2mm;border:.3mm solid var(--bordeaux);background:#fff;vertical-align:-.5mm;margin:0 1mm 0 2mm;position:relative}
+.pyn i.on::after{content:"✕";position:absolute;inset:-1.2mm 0 0 0;text-align:center;font-size:8.5pt;color:var(--bordeaux);line-height:1}
+.ps p{margin:1mm 0}
+table.pt{width:100%;border-collapse:collapse;background:#fff;font-size:9.5pt}
+table.pt th{background:var(--bordeaux);color:var(--beige);padding:1.2mm 1.5mm;text-align:left;font-weight:600;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.pt td{border:.2mm solid var(--marron);padding:1.2mm 1.5mm;height:6.5mm;vertical-align:top}
+table.pt tr{break-inside:avoid}
+.psig img{max-height:22mm}
+.pp-pied{text-align:center;font-size:8pt;margin-top:4mm}
+</style>
+</head>
+<body>
+
+<div id="login" class="hidden">
+  <div class="carte">
+    <div class="marque"><div class="logo"></div></div>
+    <h2 class="titre" style="text-align:center">Connexion</h2>
+    <div><label class="f" for="lm">Adresse E-Mail</label><input id="lm" type="email" autocomplete="username"></div>
+    <div><label class="f" for="lp">Mot De Passe</label><input id="lp" type="password" autocomplete="current-password"></div>
+    <div class="err" id="lerr"></div>
+    <button class="btn" id="lgo" style="width:100%">Se Connecter</button>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside id="side">
+    <div class="marque" id="goHome"><div class="logo"></div></div>
+    <div class="bar">
+      <button class="btn" id="newClient">+ Nouveau Client</button>
+      <input id="search" type="search" placeholder="Rechercher un client…">
+    </div>
+    <div id="liste"></div>
+    <div class="pied"><span id="who"></span><button class="btn sec petit" id="logout">Déconnexion</button></div>
+  </aside>
+  <div id="main">
+    <div id="topmobile"><button id="burger" aria-label="Menu">☰</button><span class="titre" style="color:var(--beige)">Le Spa · Bilan Électrolyse</span></div>
+    <nav id="tabs" class="hidden"></nav>
+    <section id="zone"></section>
+  </div>
+</div>
+
+<div id="modal"></div>
+<div id="printArea"></div>
+
+<script>
+/* ===== Configuration ===== */
+const SUPABASE_URL = "https://ltklzscktwddipmvplkx.supabase.co";
+const SUPABASE_KEY = "sb_publishable_vsUUXQpJRitg6Pa-y47qXg_CaX-h0K8";
+const LOGO_URL = "logo.png";   // logo du Spa (PNG fond transparent), à placer à côté de ce fichier
+const BOOKER_URL = "";         // lien du Booker : à coller ici pour afficher la carte sur l'accueil
+const SPA = {adresse:"8 Boulevard du Grand Pré des Bordes, 58000 Nevers", site:"www.le-spa-nevers.com", tel:"03 86 21 48 24", mail:"contact@le-spa-nevers.com"};
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = d => d ? String(d).split("-").reverse().join("/") : "";
+const today = () => new Date().toISOString().slice(0,10);
+
+const CI = [["pacemaker","Avez-vous un pacemaker ?"],["enceinte","Êtes-vous enceinte ?"],["hepatite","Hépatite / VIH ?"],["peau_zone","Maladies de peau sur zone ?"],["hemophilie","Hémophilie ?"],["allaitement","Allaitez-vous ? (instabilité hormonale)"],["diabete","Diabète sévère insulinodépendant ?"]];
+const PRECO = [["epilepsie","Êtes-vous épileptique ?"],["deficience","Déficience sensorielle ?"],["anticoag","Prise d’anticoagulants ?"],["implants","Implants métalliques sur zone ?"],["fragilisant","Traitement médicamenteux en cours qui fragilise l’épiderme ?"]];
+const PREC = [["contraception","Avez-vous une contraception ?"],["regles","En dehors d’une contraception, avez-vous des règles régulières ?"],["traitement","Avez-vous un traitement médicamenteux en cours ?"]];
+const TABS = [["infos","Informations"],["sante","Santé"],["epil","Épilation & Projection"],["presta","Prestations"],["consent","Consentement"],["suivi","Suivi Des Séances"]];
+const A_SAVOIR = "Des facteurs extérieurs tels que des problématiques hormonales, syndrome des ovaires polykystiques, taux de testostérone élevé, TSH… peuvent entraîner un traitement plus long. Le filament est en acier chirurgical, évitant les risques d’allergie.";
+const PROJECTION = ["Réaliser un premier rendez-vous d’électrolyse.","La cliente devra laisser pousser sa pilosité le plus longtemps possible (2 à 3 semaines).","Faire une photo de la zone de départ."];
+const CONSENT1 = "Je ne présente aucune contre-indication associée aux soins ELEA : stimulateur cardiaque, insulino-dépendance ou diabète sévère, grossesse, prise d’anticoagulants, problèmes de santé qui peuvent affecter la coagulation sanguine, hépatite virale, VIH, cancer, cicatrices chéloïdes, troubles médicaux ou médicaments pouvant altérer le soin.";
+const CONSENT2 = "Je comprends que tout soin peut comporter certains risques et que des complications ou effets secondaires provenant de causes connues ou inconnues peuvent survenir. J’assume consciemment ces risques.";
+const CONSENT3 = "déclare avoir été informé(e) de la technique de l’électrolyse, de son efficacité, des contre-indications ainsi que des risques liés à cette technique. Je confirme mon souhait de faire traiter ma pilosité par cette technique et m’engage à respecter toutes les consignes qui m’ont été indiquées. Je comprends qu’il est de ma responsabilité d’informer l’opératrice de tout changement me concernant en rapport avec les contre-indications avant chaque séance d’électrolyse.";
+
+let clients = [], cur = null, D = {}, seances = [], tab = "infos", timer = null;
+
+/* ===== Marque / logo ===== */
+function marqueHTML(){
+  return `<img src="${LOGO_URL}" alt="Le Spa" style="display:none" onload="this.style.display='inline';this.nextElementSibling.style.display='none'" onerror="this.remove()"><span><span class="nom">Le Spa</span><small>Créateur du mieux être</small></span>`;
+}
+document.querySelectorAll(".logo").forEach(e => e.innerHTML = marqueHTML());
+
+/* ===== Connexion ===== */
+async function boot(){
+  const {data:{session}} = await sb.auth.getSession();
+  session ? enter(session) : $("#login").classList.remove("hidden");
+}
+sb.auth.onAuthStateChange((ev,session)=>{ if(ev==="SIGNED_OUT"){location.reload();} });
+$("#lgo").onclick = login;
+$("#lp").addEventListener("keydown", e => { if(e.key==="Enter") login(); });
+async function login(){
+  $("#lerr").textContent = "";
+  const {data,error} = await sb.auth.signInWithPassword({email:$("#lm").value.trim(), password:$("#lp").value});
+  if(error){ $("#lerr").textContent = "Identifiants incorrects."; return; }
+  $("#login").classList.add("hidden"); enter(data.session);
+}
+$("#logout").onclick = () => sb.auth.signOut();
+async function enter(session){
+  $("#app").classList.remove("hidden");
+  $("#who").textContent = session.user.email;
+  await loadClients(); home();
+}
+
+/* ===== Clients ===== */
+async function loadClients(){
+  const {data,error} = await sb.from("electrolyse_clients").select("*").order("nom");
+  if(error){ alert("Erreur de chargement : " + error.message); return; }
+  clients = data || []; renderList();
+}
+function renderList(){
+  const q = $("#search").value.trim().toLowerCase();
+  const l = clients.filter(c => (`${c.prenom||""} ${c.nom||""}`).toLowerCase().includes(q));
+  $("#liste").innerHTML = l.map(c => `<button data-id="${c.id}" class="${cur&&cur.id===c.id?"actif":""}">${esc((c.prenom||"")+" "+(c.nom||""))}</button>`).join("") || `<p style="padding:.6rem">Aucun client.</p>`;
+}
+$("#search").oninput = renderList;
+$("#liste").onclick = e => { const b = e.target.closest("button"); if(b){ openClient(b.dataset.id); $("#side").classList.remove("ouvert"); } };
+$("#goHome").onclick = () => { home(); $("#side").classList.remove("ouvert"); };
+$("#burger").onclick = () => $("#side").classList.toggle("ouvert");
+$("#newClient").onclick = () => {
+  modal(`<h2 class="titre">Nouveau Client</h2><div class="grille deux"><div><label class="f">Nom</label><input id="nn"></div><div><label class="f">Prénom</label><input id="np"></div></div><div class="pied"><button class="btn sec" data-close>Annuler</button><button class="btn" id="mk">Créer Le Dossier</button></div>`);
+  $("#mk").onclick = async () => {
+    const nom = $("#nn").value.trim(), prenom = $("#np").value.trim();
+    if(!nom && !prenom) return;
+    const {data,error} = await sb.from("electrolyse_clients").insert({nom,prenom,dossier:{date:today()}}).select().single();
+    if(error){ alert(error.message); return; }
+    closeModal(); await loadClients(); openClient(data.id);
+  };
+  $("#nn").focus();
+};
+
+async function openClient(id){
+  await flush();
+  cur = clients.find(c => c.id === id); if(!cur) return;
+  D = cur.dossier || {};
+  const {data} = await sb.from("electrolyse_seances").select("*").eq("client_id", id).order("numero");
+  seances = data || [];
+  tab = "infos"; renderList(); showTabs(); render();
+}
+function home(){
+  cur = null; renderList(); $("#tabs").classList.add("hidden");
+  const nbS = clients.length;
+  $("#zone").innerHTML = `
+    <div class="entete"><h1>Bienvenue Au Spa</h1><div class="actions"><button class="btn sec" id="blank">Imprimer Une Fiche Vierge</button></div></div>
+    <div class="bloc"><h2>Bilan Électrolyse</h2>
+      <p>Cet espace regroupe les dossiers du Bilan Électrolyse (épilation définitive) : informations client, questionnaire de santé, projection et étude budgétaire, consentement et suivi des séances. Sélectionnez un client dans la colonne de gauche ou créez un nouveau dossier.</p>
+      <p><b>${nbS}</b> dossier${nbS>1?"s":""} enregistré${nbS>1?"s":""}.</p></div>
+    <h2 class="titre">Informations Du Spa</h2>
+    <div class="cartes">
+      <div class="carte-info"><h3>Adresse</h3>${esc(SPA.adresse)}</div>
+      <div class="carte-info"><h3>Site Internet</h3><a href="https://${SPA.site}" target="_blank" rel="noopener">${SPA.site}</a></div>
+      <div class="carte-info"><h3>Téléphone</h3><a href="tel:${SPA.tel.replace(/\s/g,"")}">${SPA.tel}</a></div>
+      <div class="carte-info"><h3>E-Mail</h3><a href="mailto:${SPA.mail}">${SPA.mail}</a></div>
+      ${BOOKER_URL ? `<div class="carte-info"><h3>Booker</h3><a href="${BOOKER_URL}" target="_blank" rel="noopener">Gestion des rendez-vous</a></div>` : ""}
+    </div>`;
+  $("#blank").onclick = () => printDoc("blank");
+}
+function showTabs(){
+  const t = $("#tabs"); t.classList.remove("hidden");
+  t.innerHTML = TABS.map(([k,l]) => `<button data-t="${k}" class="${k===tab?"actif":""}">${l}</button>`).join("");
+}
+$("#tabs").onclick = e => { const b = e.target.closest("button"); if(b){ tab = b.dataset.t; showTabs(); render(); } };
+
+/* ===== Enregistrement automatique ===== */
+function schedule(){
+  setStatut("Enregistrement…");
+  clearTimeout(timer); timer = setTimeout(save, 700);
+}
+async function save(){
+  if(!cur) return; clearTimeout(timer); timer = null;
+  const {error} = await sb.from("electrolyse_clients").update({nom:cur.nom,prenom:cur.prenom,telephone:cur.telephone,email:cur.email,dossier:D}).eq("id",cur.id);
+  setStatut(error ? "⚠ Erreur : "+error.message : "Enregistré ✓");
+  const c = clients.find(x => x.id === cur.id); if(c){ Object.assign(c,{nom:cur.nom,prenom:cur.prenom,dossier:D}); renderList(); }
+}
+async function flush(){ if(timer) await save(); }
+function setStatut(t){ const s = $("#statut"); if(s) s.textContent = t; }
+
+/* ===== Champs ===== */
+const val = k => esc(D[k] ?? "");
+const inp = (k,label,type="text") => `<div><label class="f">${label}</label><input type="${type}" data-k="${k}" value="${val(k)}"></div>`;
+const area = (k,label,rows=3) => `<div style="grid-column:1/-1"><label class="f">${label}</label><textarea rows="${rows}" data-k="${k}">${val(k)}</textarea></div>`;
+const yn = (k,label) => `<div class="yn"><span>${label}</span><span><label><input type="radio" name="${k}" data-k="${k}" value="Oui" ${D[k]==="Oui"?"checked":""}> Oui</label><label><input type="radio" name="${k}" data-k="${k}" value="Non" ${D[k]==="Non"?"checked":""}> Non</label></span></div>`;
+function rows(key, cols, extra){
+  const arr = D[key] || [];
+  const head = cols.map(c => `<th>${c[1]}</th>`).join("") + "<th></th>";
+  const body = arr.map((r,i) => `<tr>${cols.map(c => c[2]==="select"
+      ? `<td><select data-a="${key}" data-i="${i}" data-f="${c[0]}">${["","Forfait","Séance unité"].map(o => `<option ${r[c[0]]===o?"selected":""}>${o}</option>`).join("")}</select></td>`
+      : `<td><input data-a="${key}" data-i="${i}" data-f="${c[0]}" value="${esc(r[c[0]]||"")}"></td>`).join("")}<td style="width:2.2rem;text-align:center"><button class="btn danger petit" data-act="del" data-a="${key}" data-i="${i}" title="Supprimer la ligne">✕</button></td></tr>`).join("");
+  return `<div class="scroll"><table class="t"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p><button class="btn sec petit" data-act="add" data-a="${key}">+ Ajouter une ligne</button></p>`;
+}
+
+function render(){
+  if(!cur) return;
+  const nom = `${esc(cur.prenom||"")} ${esc(cur.nom||"")}`;
+  const imprimer = tab==="suivi"
+    ? `<button class="btn" data-act="print-suivi">Imprimer Le Suivi</button><button class="btn sec" data-act="print-fiche">Imprimer La Fiche</button>`
+    : `<button class="btn" data-act="print-fiche">Imprimer La Fiche</button><button class="btn sec" data-act="print-suivi">Imprimer Le Suivi</button>`;
+  let h = `<div class="entete"><div><h1>${nom}</h1><span class="statut" id="statut"></span></div><div class="actions">${imprimer}<button class="btn danger" data-act="del-client">Supprimer</button></div></div>`;
+
+  if(tab==="infos") h += `
+    <div class="bloc"><h2>Informations Client</h2><div class="grille">
+      <div><label class="f">Nom</label><input data-c="nom" value="${esc(cur.nom||"")}"></div>
+      <div><label class="f">Prénom</label><input data-c="prenom" value="${esc(cur.prenom||"")}"></div>
+      ${inp("date","Date Du Bilan","date")}${inp("date_naissance","Date De Naissance","date")}
+      ${inp("adresse","Adresse")}${inp("code_postal","Code Postal")}${inp("ville","Ville")}
+      <div><label class="f">Téléphone</label><input data-c="telephone" value="${esc(cur.telephone||"")}"></div>
+      <div><label class="f">E-Mail</label><input data-c="email" type="email" value="${esc(cur.email||"")}"></div>
+    </div></div>
+    <div class="bloc"><h2>Épilation Définitive Déjà Pratiquée</h2>
+      ${yn("deja","Avez-vous déjà pratiqué des méthodes d’épilation définitive ?")}
+      <div class="grille" style="margin-top:.8rem">${inp("deja_zone","Si Oui : Quelle Zone ?")}${inp("deja_date","Date De La Dernière Séance")}${inp("deja_nb","Combien De Séances ?")}${inp("deja_satisf","Êtes-Vous Satisfait(E) Des Résultats ?")}</div>
+    </div>
+    <div class="bloc"><h2>Motivations</h2><div class="grille">${area("motivations","Quelles sont vos motivations à pratiquer l’épilation définitive (électrolyse) ?",4)}</div></div>`;
+
+  if(tab==="sante") h += `<div id="warn"></div>
+    <div class="bloc"><h2>Contre-Indications</h2><div class="cols-yn"><div>${CI.slice(0,4).map(([k,l])=>yn(k,l)).join("")}</div><div>${CI.slice(4).map(([k,l])=>yn(k,l)).join("")}</div></div></div>
+    <div class="bloc"><h2>Préconisations Elea <small style="font-weight:400;font-family:Calibri,sans-serif;color:var(--marron)">(Privilégier thermolyse ou séance courte)</small></h2>
+      <div class="cols-yn"><div>${yn("epilepsie",PRECO[0][1])}${yn("anticoag",PRECO[2][1])}<div style="padding-top:.5rem">${inp("anticoag_detail","Si Oui, Lequel ?")}</div></div><div>${yn("deficience",PRECO[1][1])}${yn("implants",PRECO[3][1])}</div></div>
+      <div style="margin-top:.8rem">${yn("fragilisant",PRECO[4][1])}<div style="padding-top:.5rem">${inp("fragilisant_detail","Si Oui, Lequel ?")}</div></div></div>
+    <div class="bloc"><h2>À Savoir</h2><p>${esc(A_SAVOIR)}</p></div>
+    <div class="bloc"><h2>Précisions</h2>
+      ${yn("contraception",PREC[0][1])}<div style="padding:.5rem 0">${inp("contraceptif","Quel Contraceptif Utilisez-Vous ?")}</div>
+      ${yn("regles",PREC[1][1])}${yn("traitement",PREC[2][1])}<div style="padding-top:.5rem">${inp("traitement_detail","Si Oui, Lequel ?")}</div></div>`;
+
+  if(tab==="epil") h += `
+    <div class="bloc"><h2>Aujourd’hui Au Niveau De L’Épilation</h2><p>Quelles sont les zones que vous épilez ?</p>
+      ${rows("zones_epilees",[["zone","Zones"],["technique","Technique Utilisée"],["frequence","Fréquence"]])}
+      <div class="grille">${area("zones_traiter","Quelles Sont Les Zones Que Vous Aimeriez Traiter ?",3)}</div></div>
+    <div class="bloc"><h2>Projection</h2><ul style="margin:.3rem 0;padding-left:1.2rem">${PROJECTION.map(p=>`<li style="text-align:justify">${esc(p)}</li>`).join("")}</ul>
+      <p style="font-weight:700;color:var(--bordeaux);text-align:center;margin-top:.8rem">ESTIMER LE TEMPS PASSÉ ET PROPOSER UN FORFAIT ADAPTÉ.</p></div>
+    <div class="bloc"><h2>Personnalisation Des Programmes</h2>
+      ${rows("programmes",[["zone","Zone"],["seance","Séance"],["duree","Durée"],["intervalle","Intervalle De Prestation Conseillé"]])}</div>`;
+
+  if(tab==="presta") h += `
+    <div class="bloc"><h2>Étude Budgétaire</h2>
+      ${rows("budget",[["zone","Zone"],["formule","Formule","select"],["dates","Dates"],["temps","Temps"],["prix","Prix"],["offres","Offres"],["total","Total"]])}</div>
+    <div class="bloc"><h2>Résultats Attendus / Observations</h2><div class="grille">${area("resultats","Résultats attendus et observations",5)}</div></div>`;
+
+  if(tab==="consent") h += `
+    <div class="bloc"><h2>Consentement</h2>
+      <p>${esc(CONSENT1)}</p><div style="max-width:260px">${inp("init1","Initiales")}</div>
+      <p style="margin-top:1rem">${esc(CONSENT2)}</p><div style="max-width:260px">${inp("init2","Initiales")}</div></div>
+    <div class="bloc"><h2>Client</h2>
+      <div class="grille">${inp("soussigne","Je Soussigné(E), Mme, Mr")}${inp("date_signature","Date","date")}</div>
+      <p style="margin-top:.8rem">${esc(CONSENT3)}</p>
+      <div class="yn" style="border:0"><label style="margin:0"><input type="checkbox" data-k="cgv" ${D.cgv?"checked":""}> J’ai lu et j’accepte les conditions générales de vente.</label></div>
+      <div class="signature" style="margin-top:.8rem"><label class="f">Signature Du Client</label>
+        ${D.signature ? `<img src="${D.signature}" alt="Signature">` : ""}
+        <button class="btn sec" data-act="sign">${D.signature ? "Refaire La Signature" : "Signer Avec Le Doigt Ou Le Stylet"}</button>
+        ${D.signature ? `<button class="btn danger petit" data-act="unsign">Effacer</button>` : ""}</div></div>`;
+
+  if(tab==="suivi") h += `
+    <div class="bloc"><h2>Suivi Des Séances</h2>
+      <div class="scroll"><table class="t"><thead><tr><th>Séance</th><th>Date</th><th>Zone</th><th>Filament</th><th>Type De Poils</th><th>Paramètre De Réglage</th><th>Durée</th><th>Observations</th><th>Soin Réalisé Par</th><th></th></tr></thead><tbody>
+      ${seances.map(s => { const d = s.donnees||{}; return `<tr><td style="text-align:center">${s.numero}</td><td>${fmt(s.date_seance)}</td><td>${esc(d.zone)}</td><td>${esc(d.filament)}</td><td>${esc(d.poils)}</td><td>${esc(d.reglage)}</td><td>${esc(d.duree)}</td><td>${esc(d.obs)}</td><td>${esc(d.par)}</td><td style="white-space:nowrap"><button class="btn sec petit" data-act="edit-s" data-id="${s.id}">Modifier</button> <button class="btn danger petit" data-act="del-s" data-id="${s.id}">✕</button></td></tr>`; }).join("") || `<tr><td colspan="10" style="padding:.8rem">Aucune séance enregistrée.</td></tr>`}
+      </tbody></table></div>
+      <p><button class="btn" data-act="add-s">+ Ajouter Une Séance</button></p></div>`;
+
+  $("#zone").innerHTML = h;
+  if(tab==="sante") warn();
+}
+
+/* Saisie */
+$("#zone").addEventListener("input", e => {
+  const t = e.target;
+  if(t.dataset.c){ cur[t.dataset.c] = t.value; schedule(); if(t.dataset.c==="nom"||t.dataset.c==="prenom") $("#zone h1").textContent = `${cur.prenom||""} ${cur.nom||""}`; return; }
+  if(t.dataset.a){ const a = D[t.dataset.a]; a[+t.dataset.i][t.dataset.f] = t.value; schedule(); return; }
+  if(t.dataset.k){
+    if(t.type==="checkbox") D[t.dataset.k] = t.checked;
+    else if(t.type==="radio"){ if(t.checked) D[t.dataset.k] = t.value; }
+    else D[t.dataset.k] = t.value;
+    schedule(); if(tab==="sante") warn();
+  }
+});
+function warn(){
+  const keys = CI.concat(PRECO).filter(([k]) => D[k]==="Oui").map(x => x[1].replace(/\s*\?$/,""));
+  $("#warn").innerHTML = keys.length ? `<div class="alerte">⚠ À vérifier avant le soin : ${keys.map(esc).join(" · ")}</div>` : "";
+}
+
+/* Actions */
+$("#zone").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if(!b) return;
+  const act = b.dataset.act;
+  if(act==="add"){ (D[b.dataset.a] = D[b.dataset.a] || []).push({}); schedule(); render(); }
+  else if(act==="del"){ D[b.dataset.a].splice(+b.dataset.i,1); schedule(); render(); }
+  else if(act==="print-fiche"){ await flush(); printDoc("fiche"); }
+  else if(act==="print-suivi"){ await flush(); printDoc("suivi"); }
+  else if(act==="del-client") confirmer(`Supprimer définitivement le dossier de ${esc(cur.prenom||"")} ${esc(cur.nom||"")} et toutes ses séances ?`, async () => {
+    await sb.from("electrolyse_clients").delete().eq("id",cur.id); await loadClients(); home();
+  });
+  else if(act==="sign") signature();
+  else if(act==="unsign"){ D.signature = ""; schedule(); render(); }
+  else if(act==="add-s") seanceForm(null);
+  else if(act==="edit-s") seanceForm(seances.find(s => s.id===b.dataset.id));
+  else if(act==="del-s") confirmer("Supprimer cette séance ?", async () => {
+    await sb.from("electrolyse_seances").delete().eq("id",b.dataset.id); await reloadSeances();
+  });
+});
+async function reloadSeances(){
+  const {data} = await sb.from("electrolyse_seances").select("*").eq("client_id",cur.id).order("numero");
+  seances = data || []; render();
+}
+
+/* Fenêtres */
+function modal(html){ $("#modal").innerHTML = `<div class="voile"><div class="fenetre">${html}</div></div>`; }
+function closeModal(){ $("#modal").innerHTML = ""; }
+$("#modal").addEventListener("click", e => { if(e.target.matches("[data-close]")) closeModal(); });
+function confirmer(msg, ok){
+  modal(`<h2 class="titre">Confirmation</h2><p>${msg}</p><div class="pied"><button class="btn sec" data-close>Annuler</button><button class="btn" id="oui">Confirmer</button></div>`);
+  $("#oui").onclick = async () => { closeModal(); await ok(); };
+}
+function seanceForm(s){
+  const d = s ? (s.donnees||{}) : {};
+  const num = s ? s.numero : (seances.reduce((m,x)=>Math.max(m,x.numero||0),0) + 1);
+  modal(`<h2 class="titre">${s?"Modifier La Séance":"Nouvelle Séance"} n° ${num}</h2><div class="grille deux">
+    <div><label class="f">Date</label><input id="s_date" type="date" value="${s?s.date_seance||"":today()}"></div>
+    <div><label class="f">Zone Traitée</label><input id="s_zone" value="${esc(d.zone)}"></div>
+    <div><label class="f">Filament</label><input id="s_fil" value="${esc(d.filament)}"></div>
+    <div><label class="f">Type De Poils</label><input id="s_poils" value="${esc(d.poils)}"></div>
+    <div><label class="f">Paramètre De Réglage</label><input id="s_reg" value="${esc(d.reglage)}"></div>
+    <div><label class="f">Durée</label><input id="s_dur" value="${esc(d.duree)}"></div>
+    <div style="grid-column:1/-1"><label class="f">Observations</label><textarea id="s_obs" rows="3">${esc(d.obs)}</textarea></div>
+    <div style="grid-column:1/-1"><label class="f">Soin Réalisé Par</label><input id="s_par" value="${esc(d.par)}"></div></div>
+    <div class="pied"><button class="btn sec" data-close>Annuler</button><button class="btn" id="s_ok">Enregistrer</button></div>`);
+  $("#s_ok").onclick = async () => {
+    const row = {client_id:cur.id, numero:num, date_seance:$("#s_date").value||null, donnees:{zone:$("#s_zone").value,filament:$("#s_fil").value,poils:$("#s_poils").value,reglage:$("#s_reg").value,duree:$("#s_dur").value,obs:$("#s_obs").value,par:$("#s_par").value}};
+    const r = s ? await sb.from("electrolyse_seances").update(row).eq("id",s.id) : await sb.from("electrolyse_seances").insert(row);
+    if(r.error){ alert(r.error.message); return; }
+    closeModal(); await reloadSeances();
+  };
+}
+function signature(){
+  modal(`<h2 class="titre">Signature</h2><p style="text-align:left">Signer avec le doigt ou le stylet.</p><canvas id="sig" width="900" height="330"></canvas><div class="pied" style="margin-top:1rem"><button class="btn sec" id="sg_clr">Effacer</button><button class="btn sec" data-close>Annuler</button><button class="btn" id="sg_ok">Valider La Signature</button></div>`);
+  const c = $("#sig"), g = c.getContext("2d"); let down = false, drew = false;
+  g.lineWidth = 4; g.lineCap = "round"; g.strokeStyle = "#410310";
+  const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]; };
+  c.onpointerdown = e => { down = true; drew = true; const [x,y] = pos(e); g.beginPath(); g.moveTo(x,y); c.setPointerCapture(e.pointerId); };
+  c.onpointermove = e => { if(!down) return; const [x,y] = pos(e); g.lineTo(x,y); g.stroke(); };
+  c.onpointerup = () => down = false;
+  $("#sg_clr").onclick = () => { g.clearRect(0,0,c.width,c.height); drew = false; };
+  $("#sg_ok").onclick = () => { if(!drew) return; D.signature = c.toDataURL("image/png"); if(!D.date_signature) D.date_signature = today(); schedule(); closeModal(); render(); };
+}
+
+/* ===== Impression ===== */
+const pf = (l,v,plein) => `<div class="pf${plein?" plein":""}"><b>${l} :</b><span>${esc(v)}</span></div>`;
+const pyn = v => `<span class="pyn"><i class="${v==="Oui"?"on":""}"></i>Oui<i class="${v==="Non"?"on":""}"></i>Non</span>`;
+const pq = (l,v) => `<div class="pq"><span>${l}</span>${pyn(v)}</div>`;
+function ptable(cols, arr, min){
+  const a = arr.slice(); while(a.length < min) a.push({});
+  return `<table class="pt"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${a.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c[0]])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function phead(titre, sub){
+  return `<div class="pp-head"><div class="marque">${marqueHTML()}</div><h1>${titre}<small>${sub}</small></h1></div>`;
+}
+function printDoc(mode){
+  const blank = mode==="blank";
+  const c = blank ? {} : cur, d = blank ? {} : D, ss = blank ? [] : seances;
+  const nomc = `${c.prenom||""} ${c.nom||""}`.trim();
+  let h = "";
+  if(mode==="suivi"){
+    h += phead("Fiche Suivi Client","Bilan Électrolyse");
+    h += `<div class="pg" style="margin-bottom:4mm">${pf("Nom, Prénom",nomc,true)}</div>`;
+    const arr = ss.map(s => ({n:s.numero,date:fmt(s.date_seance),zone:(s.donnees||{}).zone,filament:(s.donnees||{}).filament,poils:(s.donnees||{}).poils,reglage:(s.donnees||{}).reglage,duree:(s.donnees||{}).duree,obs:(s.donnees||{}).obs,par:(s.donnees||{}).par}));
+    while(arr.length < 14) arr.push({n:arr.length+1});
+    h += `<table class="pt"><thead><tr><th>Séance</th><th>Date</th><th>Zone</th><th>Filament</th><th>Type De Poils</th><th>Réglage</th><th>Durée</th><th>Observations</th><th>Réalisé Par</th></tr></thead><tbody>${arr.map(r=>`<tr style="height:12mm"><td>${r.n??""}</td><td>${esc(r.date)}</td><td>${esc(r.zone)}</td><td>${esc(r.filament)}</td><td>${esc(r.poils)}</td><td>${esc(r.reglage)}</td><td>${esc(r.duree)}</td><td>${esc(r.obs)}</td><td>${esc(r.par)}</td></tr>`).join("")}</tbody></table>`;
+  } else {
+    h += phead("Bilan Électrolyse","Élimination définitive des poils");
+    h += `<div class="ps"><h2>Informations Client</h2><div class="pg">
+      ${pf("Nom",c.nom)}${pf("Prénom",c.prenom)}${pf("Date",fmt(d.date))}${pf("Date de naissance",fmt(d.date_naissance))}
+      ${pf("Adresse",d.adresse)}${pf("Téléphone",c.telephone)}${pf("Code postal",d.code_postal)}${pf("Email",c.email)}${pf("Ville",d.ville)}</div></div>`;
+    h += `<div class="ps"><h2>Épilation Définitive Déjà Pratiquée</h2>${pq("Avez-vous déjà pratiqué des méthodes d’épilation définitive ?",d.deja)}
+      <div class="pg" style="margin-top:2mm">${pf("Quelle zone",d.deja_zone)}${pf("Date de la dernière séance",d.deja_date)}${pf("Combien de séances",d.deja_nb)}${pf("Satisfait(e) des résultats",d.deja_satisf)}</div></div>`;
+    h += `<div class="ps"><h2>Motivations</h2><p>Quelles sont vos motivations à pratiquer l’épilation définitive (électrolyse) ?</p><p style="text-align:justify;min-height:12mm">${esc(d.motivations)}</p></div>`;
+    h += `<div class="ps"><h2>Contre-Indications</h2><div class="pg" style="column-gap:8mm"><div>${CI.slice(0,4).map(([k,l])=>pq(esc(l),d[k])).join("")}</div><div>${CI.slice(4).map(([k,l])=>pq(esc(l),d[k])).join("")}</div></div></div>`;
+    h += `<div class="ps"><h2>Préconisations Elea <small style="font-family:Calibri,sans-serif;font-weight:400;font-size:9pt">(Privilégier thermolyse ou séance courte)</small></h2>
+      <div class="pg" style="column-gap:8mm"><div>${pq(esc(PRECO[0][1]),d.epilepsie)}${pq(esc(PRECO[2][1]),d.anticoag)}${pf("Si oui, lequel",d.anticoag_detail,true)}</div><div>${pq(esc(PRECO[1][1]),d.deficience)}${pq(esc(PRECO[3][1]),d.implants)}</div></div>
+      ${pq(esc(PRECO[4][1]),d.fragilisant)}${pf("Si oui, lequel",d.fragilisant_detail,true)}</div>`;
+    h += `<div class="ps"><h2>À Savoir</h2><p style="text-align:justify">${esc(A_SAVOIR)}</p></div>`;
+    h += `<div class="ps"><h2>Précisions</h2>${pq(PREC[0][1],d.contraception)}${pf("Quel contraceptif utilisez-vous",d.contraceptif,true)}${pq(PREC[1][1],d.regles)}${pq(PREC[2][1],d.traitement)}${pf("Si oui, lequel",d.traitement_detail,true)}</div>`;
+    h += `<div class="ps libre"><h2>Aujourd’hui Au Niveau De L’Épilation</h2><p>Quelles sont les zones que vous épilez ?</p>${ptable([["zone","Zones"],["technique","Technique utilisée"],["frequence","Fréquence"]], d.zones_epilees||[], 4)}<div style="margin-top:3mm">${pf("Zones que vous aimeriez traiter",d.zones_traiter,true)}</div></div>`;
+    h += `<div class="ps"><h2>Projection</h2><ul style="margin:0;padding-left:5mm">${PROJECTION.map(p=>`<li style="text-align:justify">${esc(p)}</li>`).join("")}</ul><p style="text-align:center;font-weight:700;color:var(--bordeaux);margin-top:2mm">ESTIMER LE TEMPS PASSÉ ET PROPOSER UN FORFAIT ADAPTÉ.</p></div>`;
+    h += `<div class="ps"><h2>Personnalisation Des Programmes</h2>${ptable([["zone","Zone"],["seance","Séance"],["duree","Durée"],["intervalle","Intervalle de prestation conseillé"]], d.programmes||[], 3)}</div>`;
+    h += `<div class="ps"><h2>Étude Budgétaire</h2>${ptable([["zone","Zone"],["formule","Formule"],["dates","Dates"],["temps","Temps"],["prix","Prix"],["offres","Offres"],["total","Total"]], d.budget||[], 4)}</div>`;
+    h += `<div class="ps"><h2>Résultats Attendus / Observations</h2><p style="min-height:14mm;text-align:justify">${esc(d.resultats)}</p></div>`;
+    h += `<div class="ps"><h2>Consentement</h2><p>${esc(CONSENT1)}</p><div class="pg" style="margin-bottom:2mm">${pf("Initiales",d.init1)}</div><p>${esc(CONSENT2)}</p><div class="pg">${pf("Initiales",d.init2)}</div></div>`;
+    h += `<div class="ps psig"><h2>Client</h2><div class="pg" style="margin-bottom:2mm">${pf("Je soussigné(e), Mme, Mr",d.soussigne || nomc,true)}</div><p style="text-align:justify">${esc(CONSENT3)}</p>
+      <p><span class="pyn" style="margin:0"><i class="${d.cgv?"on":""}" style="margin-left:0"></i></span> J’ai lu et j’accepte les conditions générales de vente.</p>
+      <div class="pg" style="margin-top:3mm"><div>${pf("Date",fmt(d.date_signature))}</div><div><b>Signature du client :</b><div style="min-height:20mm">${d.signature?`<img src="${d.signature}" alt="">`:""}</div></div></div></div>`;
+  }
+  h += `<div class="pp-pied">Le Spa · ${SPA.adresse} · ${SPA.tel} · ${SPA.site}</div>`;
+  $("#printArea").innerHTML = h;
+  setTimeout(() => window.print(), 150);
+}
+
+boot();
+</script>
+</body>
+</html>
